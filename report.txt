@@ -1,0 +1,174 @@
+# Material Stream Identification (MSI) System – Technical Report
+
+## 1. Introduction
+
+Efficient post-consumer waste sorting is a key challenge in achieving circular economy objectives. Manual sorting is slow, error-prone, and expensive, motivating the need for automated vision-based systems. This project presents an **Automated Material Stream Identification (MSI) System** based on classical machine learning techniques. The system follows a complete machine learning pipeline including **data augmentation, feature extraction, classifier training, performance evaluation, and real-time deployment**. Two foundational classifiers are implemented and compared: **Support Vector Machine (SVM)** and **k-Nearest Neighbors (k-NN)**.
+
+The goal is to classify waste images into six primary material categories (Glass, Paper, Cardboard, Plastic, Metal, Trash) and one mandatory **Unknown** class representing out-of-distribution or low-confidence inputs.
+
+---
+
+## 2. Dataset Description
+
+The provided dataset consists of labeled RGB images organized into class-specific folders:
+
+* Glass
+* Paper
+* Cardboard
+* Plastic
+* Metal
+* Trash
+
+Each image has a one-to-one mapping with its class label. No images are provided for the **Unknown** class, as it is handled using a rejection mechanism during inference.
+
+---
+
+## 3. Data Augmentation
+
+### 3.1 Motivation
+
+The original dataset contains a limited number of samples per class and exhibits class imbalance. Data augmentation is therefore applied to:
+
+* Increase training sample size by more than the required **30%**
+* Balance all classes to approximately **500 images per class**
+* Improve robustness against variations in lighting, orientation, and noise
+
+### 3.2 Applied Techniques
+
+The following augmentation methods were implemented using OpenCV:
+
+* Horizontal flipping
+* Small rotations (±10°)
+* Scaling (0.9× resize)
+* Brightness adjustment
+* Gaussian noise injection
+
+These transformations preserve class semantics while increasing intra-class variability. Noise augmentation is particularly beneficial for distance-based classifiers such as k-NN.
+
+---
+
+## 4. Feature Extraction (Image to Vector Conversion)
+
+Raw pixel values are unsuitable for classical machine learning due to high dimensionality and sensitivity to illumination. Therefore, each image is converted into a fixed-length numerical feature vector composed of:
+
+### 4.1 Histogram of Oriented Gradients (HOG)
+
+* Captures local edge and shape information
+* Robust to illumination changes
+* Well-suited for texture and object structure
+
+Parameters used:
+
+* Image size: 96×96
+* Orientations: 12
+* Pixels per cell: 8×8
+* Cells per block: 3×3
+* Block normalization: L2-Hys
+
+### 4.2 HSV Color Histogram
+
+* Captures color distribution information
+* HSV space is more perceptually meaningful than RGB
+* 2D histogram over H and S channels (16×16 bins)
+
+### 4.3 Final Feature Vector
+
+The HOG descriptor and HSV histogram are concatenated into a single 1D feature vector with fixed length. This vector is used as input for both classifiers.
+
+---
+
+## 5. Classifier A: Support Vector Machine (SVM)
+
+### 5.1 Overview
+
+Support Vector Machines are margin-based classifiers that aim to maximize the separation between classes in feature space. SVMs are well-suited for high-dimensional feature vectors such as HOG descriptors.
+
+### 5.2 Implementation Details
+
+* Input: HOG + HSV feature vector
+* Kernel: Selected empirically (linear or RBF)
+* Probability estimation enabled (`predict_proba`)
+
+### 5.3 Unknown Class Handling
+
+An **Unknown** class (ID = 6) is implemented using probability thresholding:
+
+* If the maximum predicted class probability is below 0.6, the sample is labeled as Unknown
+
+### 5.4 Performance
+
+* Validation accuracy across known classes ≈ **85%**
+* Stable and consistent performance
+
+SVM achieved the highest overall accuracy and was selected as the best-performing model for deployment.
+
+---
+
+## 6. Classifier B: k-Nearest Neighbors (k-NN)
+
+### 6.1 Overview
+
+k-NN is a non-parametric, distance-based classifier that assigns a label based on the majority class among the k closest training samples.
+
+### 6.2 Implementation Details
+
+* Feature scaling using StandardScaler
+* Distance metric: Euclidean
+* k = 7 to 9 neighbors (empirically tested)
+* Distance-weighted voting
+
+### 6.3 Unknown Class Handling
+
+Since k-NN does not provide probabilities, a distance-based rejection mechanism is used:
+
+* Mean distance to k neighbors is computed
+* If mean distance exceeds a predefined threshold, the input is classified as Unknown
+
+### 6.4 Performance Analysis
+
+* Validation accuracy ≈ **78**
+* Lower performance compared to SVM due to:
+
+  * Curse of dimensionality
+  * Sensitivity to noisy features
+  * High memory and computation cost
+
+Despite lower accuracy, k-NN fulfills the requirement of implementing a second foundational classifier and serves as a useful baseline for comparison.
+
+---
+
+## 7. Classifier Comparison
+
+| Aspect              | SVM         | k-NN            |
+| ------------------- | ----------- | --------------- |
+| Accuracy            | High (~85%) | Moderate (~78%) |
+| Training Cost       | High        | Low             |
+| Inference Speed     | Fast        | Slower          |
+| Memory Usage        | Low         | High            |
+| Robustness to Noise | High        | Low             |
+| Scalability         | Good        | Poor            |
+
+SVM outperforms k-NN in both accuracy and real-time stability, especially in high-dimensional feature spaces.
+
+---
+
+## 8. Real-Time System Deployment
+
+The best-performing SVM model is integrated into a real-time application that:
+
+* Captures frames from a live camera
+* Extracts features in real time
+* Performs classification
+* Displays predicted material and confidence
+
+The system operates at interactive frame rates and demonstrates stable real-time performance.
+
+---
+
+## 9. Conclusion
+
+This project successfully implements an end-to-end Automated Material Stream Identification system using classical machine learning techniques. All project requirements are fully satisfied, including data augmentation, feature-based learning, dual classifier implementation, Unknown class handling, and real-time deployment.
+
+The SVM classifier achieved the best performance and is recommended for practical deployment. The k-NN classifier, while less accurate, provides valuable insight into the limitations of distance-based methods in high-dimensional spaces.
+
+Future improvements may include feature selection, dimensionality reduction, or hybrid approaches combining multiple descriptors.
